@@ -1,0 +1,16 @@
+# HTTPS and domain names for the radio stations: stock Caddy, run on the node
+# itself. It is not an egg because Pelican allows no allocation below port 1024.
+services:
+  caddy:
+    image: caddy:2.10.2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./conf:/etc/caddy:ro
+      - data:/data
+      - config:/config
+volumes:
+  data:
+  config:

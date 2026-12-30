@@ -1,0 +1,94 @@
+#!/bin/bash
+# The egg's startup. Writes the egg's variables into TinyIce's config and runs
+# the station. ^C stops it.
+#
+# First start: makes the station. Live DJs are on /live, the AutoDJ plays the
+# music folder on /autodj, and /live falls back to /autodj when no DJ is on.
+# So /live is the one address to give listeners.
+#
+# Every start: sets only what the egg owns (address, listener limit, trusted
+# proxies, and the passwords that are filled in). Everything else is the
+# station's own, changed in its web panel, and is left alone.
+DIR=/home/container
+CONFIG=${DIR}/tinyice.json
+MUSIC=${DIR}/music
+ADMIN=admin
+METRICS_PORT=8081
+RANDOM_PASSWORD_BYTES=18
+BCRYPT_COST=12
+
+random_password() { head -c ${RANDOM_PASSWORD_BYTES} /dev/urandom | base64 | tr '+/' '-_'; }
+
+# On stdin, so the password is never on a command line.
+hash_password() { printf '%s\n' "$1" | htpasswd -niBC ${BCRYPT_COST} x | head -n1 | cut -d: -f2-; }
+
+# Runs a jq program on the config, replacing it only when that worked.
+edit_config() {
+    if ! (umask 077 && jq "$@" "${CONFIG}" > "${CONFIG}.new"); then
+        rm -f "${CONFIG}.new"
+        echo "tinyice.json could not be updated: is it valid JSON?"
+        exit 1
+    fi
+    mv "${CONFIG}.new" "${CONFIG}"
+}
+
+mkdir -p "${MUSIC}" "${DIR}/.tinyice"
+
+# TinyIce always takes this port too, for its own metrics.
+if [ "${SERVER_PORT}" = "${METRICS_PORT}" ]; then
+    echo "port ${METRICS_PORT} is used inside TinyIce: give this server another allocation"
+    exit 1
+fi
+
+admin_password=${ADMIN_PASSWORD}
+dj_password=${DJ_PASSWORD}
+if [ ! -s "${CONFIG}" ]; then
+    echo "new station: ${STATION_NAME}"
+    if [ -z "${admin_password}" ]; then
+        admin_password=$(random_password)
+        echo "admin password (shown once, user ${ADMIN}): ${admin_password}"
+    fi
+    if [ -z "${dj_password}" ]; then
+        dj_password=$(random_password)
+        echo "DJ password (shown once, mount /live): ${dj_password}"
+    fi
+    (umask 077 && jq -n --arg name "${STATION_NAME}" --arg music "${MUSIC}" --argjson bitrate "${AUTODJ_BITRATE}" '{
+        page_title: $name,
+        page_subtitle: "On air 24/7",
+        location: "Earth",
+        visible_mounts: {"/live": true, "/autodj": false},
+        fallback_mounts: {"/live": "/autodj"},
+        media_roots: [$music],
+        autodjs: [{
+            name: $name, mount: "/autodj", music_dir: $music,
+            format: "mp3", bitrate: $bitrate,
+            enabled: true, loop: true, inject_metadata: true, visible: false
+        }]
+    }' > "${CONFIG}") || { rm -f "${CONFIG}"; exit 1; }
+fi
+
+# The name only, if somebody pasted a whole address.
+domain=${DOMAIN#*://}
+domain=${domain%%/*}
+base_url="http://${SERVER_IP}:${SERVER_PORT}"
+[ -n "${domain}" ] && base_url="https://${domain}"
+
+edit_config --arg port "${SERVER_PORT}" --arg url "${base_url}" --argjson max "${MAX_LISTENERS}" \
+    --arg host "${domain:-${SERVER_IP}}" --arg proxies "${TRUSTED_PROXIES}" '
+    .port = $port | .base_url = $url | .hostname = $host | .max_listeners = $max
+    | .trusted_proxies = ($proxies | split(",") | map(gsub("\\s"; "")) | map(select(. != "")))'
+
+if [ -n "${admin_password}" ]; then
+    edit_config --arg user "${ADMIN}" --arg hash "$(hash_password "${admin_password}")" '
+        .admin_user = $user | .admin_password = $hash | .setup_complete = true
+        | .users[$user] = ((.users[$user] // {username: $user, mounts: {}}) + {password: $hash, role: "superadmin"})'
+fi
+if [ -n "${dj_password}" ]; then
+    edit_config --arg hash "$(hash_password "${dj_password}")" '.mounts["/live"] = $hash'
+fi
+
+echo "listen: ${base_url}/live"
+echo "panel:  ${base_url}/admin (user ${ADMIN})"
+# Not for the station, or for the commands its AutoDJ can run.
+unset ADMIN_PASSWORD DJ_PASSWORD admin_password dj_password
+exec tinyice -config "${CONFIG}" -port "${SERVER_PORT}"

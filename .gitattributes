@@ -2,3 +2,5 @@ livekit-voice/jmsb-voice-start text eol=lf
 livekit-voice/Caddyfile text eol=lf
 mumble-voice/entrypoint text eol=lf
 mumble-voice/jmsb-mumble-start text eol=lf
+tinyice-radio/entrypoint text eol=lf
+tinyice-radio/radio-start text eol=lf

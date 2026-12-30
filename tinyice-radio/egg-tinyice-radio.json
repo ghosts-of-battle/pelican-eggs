@@ -1,0 +1,140 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PANEL",
+    "meta": {
+        "version": "PLCN_v2",
+        "update_url": "https://raw.githubusercontent.com/ghosts-of-battle/pelican-eggs/main/tinyice-radio/egg-tinyice-radio.json"
+    },
+    "exported_at": "2026-12-30T12:00:00+00:00",
+    "uuid": "bb17156f-bdf8-4717-b076-cd1d3a508c9a",
+    "name": "Radio Station (TinyIce)",
+    "author": "yonvclaw@gmail.com",
+    "description": "One internet radio station per server (TinyIce, Apache 2.0): web panel, AutoDJ, live DJs and a listener page, all on the primary allocation (TCP). Upload music to the music folder. Listeners use /live: live DJs when one is on, the AutoDJ when not. For a domain name with HTTPS, see radio-proxy/README.md. More in tinyice-radio/README.md.",
+    "features": [],
+    "docker_images": {
+        "yonvclaw/tinyice-radio:latest": "yonvclaw/tinyice-radio:latest"
+    },
+    "file_denylist": [],
+    "startup": "radio-start",
+    "config": {
+        "files": "{}",
+        "startup": "{\r\n    \"done\": \"Starting TinyIce on\"\r\n}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/ash\n# Nothing to install: the server ships in the docker image.\nmkdir -p /mnt/server\necho 'Radio station (TinyIce): no install step needed.'\n",
+            "container": "ghcr.io/parkervcp/installers:alpine",
+            "entrypoint": "ash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Station name",
+            "description": "The name listeners see. Used when the station is first made; later, change it in the station's web panel.",
+            "env_variable": "STATION_NAME",
+            "default_value": "My Radio",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "max:64"
+            ],
+            "field_type": "text",
+            "sort": 1
+        },
+        {
+            "name": "Domain",
+            "description": "The station's name on the internet, e.g. station1.djyonv.com. Needs its DNS record and an entry in the node's proxy (radio-proxy/README.md). Empty: listeners use the IP and port.",
+            "env_variable": "DOMAIN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:253"
+            ],
+            "field_type": "text",
+            "sort": 2
+        },
+        {
+            "name": "Admin password",
+            "description": "The password of the web panel's admin account (user: admin). At least 8 characters. Empty: left as it is; a new station gets a random one, shown once in the console.",
+            "env_variable": "ADMIN_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "min:8",
+                "max:72"
+            ],
+            "field_type": "text",
+            "sort": 3
+        },
+        {
+            "name": "DJ password",
+            "description": "The password live DJs connect with, on mount /live. At least 8 characters. Empty: left as it is; a new station gets a random one, shown once in the console.",
+            "env_variable": "DJ_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "min:8",
+                "max:72"
+            ],
+            "field_type": "text",
+            "sort": 4
+        },
+        {
+            "name": "Max listeners",
+            "description": "How many may listen at once. Set by the host: the station's web panel can change it only until the next restart.",
+            "env_variable": "MAX_LISTENERS",
+            "default_value": "100",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": [
+                "required",
+                "integer",
+                "min:1",
+                "max:10000"
+            ],
+            "field_type": "text",
+            "sort": 5
+        },
+        {
+            "name": "AutoDJ bitrate",
+            "description": "The AutoDJ's MP3 bitrate in kbps. Used when the station is first made; later, change it in the station's web panel.",
+            "env_variable": "AUTODJ_BITRATE",
+            "default_value": "128",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "in:64,96,128,192,256,320"
+            ],
+            "field_type": "text",
+            "sort": 6
+        },
+        {
+            "name": "Trusted proxies",
+            "description": "Addresses the node's proxy (radio-proxy) reaches this station from, comma separated. The default covers Docker's own networks. Without it every listener looks like the proxy.",
+            "env_variable": "TRUSTED_PROXIES",
+            "default_value": "172.16.0.0/12",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": [
+                "nullable",
+                "string",
+                "max:255"
+            ],
+            "field_type": "text",
+            "sort": 7
+        }
+    ]
+}

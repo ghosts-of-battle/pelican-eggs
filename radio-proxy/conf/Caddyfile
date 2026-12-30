@@ -1,0 +1,11 @@
+# flush_interval -1: audio goes out as it comes, never held back.
+(station) {
+	reverse_proxy {args[0]} {
+		flush_interval -1
+	}
+}
+
+# One block a station: its name, and its Pelican allocation (ip:port).
+station1.djyonv.com {
+	import station 172.93.101.237:8010
+}
